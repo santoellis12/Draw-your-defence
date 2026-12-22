@@ -1,0 +1,1219 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+<meta name="apple-mobile-web-app-capable" content="yes" />
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+<link rel="manifest" href="manifest.json" />
+<title>Draw Your Defence</title>
+<style>
+  :root {
+    --bg: #0f172a; --panel: #1e293b; --panel2: #334155;
+    --accent: #38bdf8; --good: #22c55e; --warn: #f59e0b; --bad: #ef4444;
+    --text: #f8fafc; --muted: #94a3b8;
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  body {
+    margin: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    background: var(--bg); color: var(--text); overflow-x: hidden;
+  }
+  header {
+    display: flex; justify-content: space-between; align-items: center;
+    padding: 10px 14px; background: #020617; border-bottom: 1px solid #1e293b;
+    position: sticky; top: 0; z-index: 20;
+  }
+  header h1 { margin: 0; font-size: 1.1rem; letter-spacing: 0.5px; color: var(--accent); }
+  .btn {
+    background: var(--panel2); color: var(--text); border: 1px solid #475569;
+    padding: 8px 12px; border-radius: 8px; font-weight: 600; font-size: 0.85rem;
+    cursor: pointer; display: inline-flex; align-items: center; gap: 6px;
+  }
+  .btn:active { transform: scale(0.97); }
+  .btn-primary { background: #0284c7; border-color: #38bdf8; }
+  .btn-good { background: #15803d; border-color: #22c55e; }
+  .btn-warn { background: #b45309; border-color: #f59e0b; }
+  .btn-bad { background: #b91c1c; border-color: #ef4444; }
+  .btn-sm { padding: 5px 9px; font-size: 0.78rem; }
+  .screen { display: none; padding: 14px; max-width: 960px; margin: 0 auto; }
+  .screen.active { display: block; }
+  .card {
+    background: var(--panel); border: 1px solid #334155; border-radius: 12px;
+    padding: 14px; margin-bottom: 12px;
+  }
+  .menu-grid { display: grid; gap: 12px; max-width: 420px; margin: 28px auto; }
+  .menu-btn { padding: 16px; font-size: 1.05rem; justify-content: center; }
+  .row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+  .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 12px; }
+  .level-grid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; }
+  .lvl-btn {
+    aspect-ratio: 1; border-radius: 10px; border: 1px solid #475569;
+    background: var(--panel2); color: var(--text); font-weight: 700; cursor: pointer;
+  }
+  .lvl-btn.done { background: #14532d; border-color: #22c55e; }
+  .lvl-btn.locked { opacity: 0.4; cursor: not-allowed; }
+  canvas {
+    display: block; border-radius: 10px; border: 2px solid #475569;
+    background: #1e293b; touch-action: none; max-width: 100%;
+  }
+  input, select, textarea {
+    background: #0f172a; color: var(--text); border: 1px solid #475569;
+    border-radius: 8px; padding: 7px 10px; font-size: 0.85rem;
+  }
+  label { font-size: 0.8rem; color: var(--muted); display: flex; flex-direction: column; gap: 4px; }
+  .tabs { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 12px; }
+  .tab { background: #0f172a; border: 1px solid #334155; color: var(--muted); padding: 7px 11px; border-radius: 8px; cursor: pointer; font-weight: 600; font-size: 0.82rem; }
+  .tab.active { background: #0284c7; color: #fff; border-color: #38bdf8; }
+  .badge { font-size: 0.72rem; padding: 2px 7px; border-radius: 999px; background: #0f172a; border: 1px solid #475569; }
+  .tower-bar { display: flex; gap: 8px; overflow-x: auto; padding: 8px 0; }
+  .tower-card {
+    min-width: 86px; background: #0f172a; border: 2px solid #334155; border-radius: 10px;
+    padding: 6px; text-align: center; cursor: pointer; flex-shrink: 0;
+  }
+  .tower-card.selected { border-color: var(--accent); background: #1e293b; }
+  .modal-bg {
+    position: fixed; inset: 0; background: rgba(2,6,23,0.82); display: none;
+    align-items: center; justify-content: center; padding: 16px; z-index: 50;
+  }
+  .modal-bg.open { display: flex; }
+  .modal { background: var(--panel); border: 1px solid #475569; border-radius: 14px; padding: 16px; width: 100%; max-width: 480px; max-height: 88vh; overflow-y: auto; }
+</style>
+</head>
+<body>
+<header>
+  <h1>DRAW YOUR DEFENCE</h1>
+  <div class="row">
+    <button class="btn btn-sm" id="soundToggle" onclick="toggleSound()">Sound: ON</button>
+    <button class="btn btn-sm" onclick="openBackupModal()">Save & Backup</button>
+    <button class="btn btn-sm" onclick="showScreen('menuScreen')">Menu</button>
+  </div>
+</header>
+
+<div id="menuScreen" class="screen active">
+  <div class="menu-grid">
+    <div class="card" style="text-align:center">
+      <h2 style="margin:0 0 6px">Draw Your Defence</h2>
+      <p style="margin:0;color:var(--muted);font-size:0.88rem">Machines vs. Zombies Campaign & Custom TD Studio</p>
+    </div>
+    <button class="btn btn-primary menu-btn" onclick="openStoryMenu()">Story Mode (25 Levels)</button>
+    <button class="btn btn-good menu-btn" onclick="openCustomCreator()">Custom Game Creator</button>
+    <button class="btn btn-warn menu-btn" onclick="openPlayCustomMenu()">Play Game (Custom)</button>
+  </div>
+</div>
+
+<div id="storyScreen" class="screen">
+  <div class="card">
+    <div class="row" style="justify-content:space-between">
+      <div>
+        <h3 style="margin:0">Machines vs. Zombies</h3>
+        <span class="badge" id="unlockCounter">Unlocked: 5 / 30 Machines</span>
+      </div>
+      <button class="btn btn-sm" onclick="openRosterModal()">View 30 Machines</button>
+    </div>
+    <p style="font-size:0.82rem;color:var(--muted)">Beat each level to unlock 1 new machine troop for Story & Custom Game abilities.</p>
+    <div id="levelGrid" class="level-grid"></div>
+  </div>
+</div>
+
+<div id="playCustomScreen" class="screen">
+  <div class="card">
+    <div class="row" style="justify-content:space-between">
+      <h3 style="margin:0">Saved Custom Games</h3>
+      <button class="btn btn-primary btn-sm" onclick="openImportCodeModal()">+ Import Share Code</button>
+    </div>
+    <div id="customGamesList" style="margin-top:12px"></div>
+  </div>
+</div>
+
+<div id="battleScreen" class="screen">
+  <div class="card" style="padding:10px">
+    <div class="row" style="justify-content:space-between;margin-bottom:8px">
+      <div class="row">
+        <span class="badge" id="hudTitle">Level 1</span>
+        <span class="badge" style="color:#facc15" id="hudScrap">Scrap: 150</span>
+        <span class="badge" style="color:#f87171" id="hudLives">Base HP: 20</span>
+        <span class="badge" style="color:#38bdf8" id="hudWave">Wave: 1/5</span>
+      </div>
+      <div class="row">
+        <button class="btn btn-good btn-sm" id="startWaveBtn" onclick="startNextWave()">Start Wave</button>
+        <button class="btn btn-sm" id="speedBtn" onclick="toggleSpeed()">1x</button>
+      </div>
+    </div>
+    <canvas id="gameCanvas" width="720" height="420"></canvas>
+    <div id="selectedTowerPanel" class="card" style="display:none;margin-top:8px;padding:10px;background:#0f172a"></div>
+    <div id="towerBar" class="tower-bar"></div>
+  </div>
+</div>
+<div id="customScreen" class="screen">
+  <div class="card">
+    <div class="row" style="justify-content:space-between;margin-bottom:10px">
+      <div class="row">
+        <h3 style="margin:0">Custom Game Studio</h3>
+        <label style="flex-direction:row;align-items:center;gap:6px;margin-left:8px">
+          <input type="checkbox" id="sandboxToggle" onchange="renderAbilityDropdowns()" />
+          <span>Sandbox (Unlock All 30 Abilities)</span>
+        </label>
+      </div>
+      <div class="row">
+        <button class="btn btn-sm" onclick="newBlankCustomGame()">+ New Blank</button>
+        <button class="btn btn-good btn-sm" onclick="saveCurrentCustomGame(false)">Save</button>
+        <button class="btn btn-primary btn-sm" onclick="saveCurrentCustomGame(true)">Save Copy</button>
+      </div>
+    </div>
+
+    <div class="tabs">
+      <button class="tab active" onclick="switchCreatorTab('tabMap', this)">1. Map & Scenery</button>
+      <button class="tab" onclick="switchCreatorTab('tabTowers', this)">2. Towers & Upgrades</button>
+      <button class="tab" onclick="switchCreatorTab('tabEnemies', this)">3. Enemies</button>
+      <button class="tab" onclick="switchCreatorTab('tabWaves', this)">4. Waves</button>
+    </div>
+
+    <!-- TAB 1: MAP & SCENERY -->
+    <div id="tabMap" class="creator-tab">
+      <div class="grid-2" style="margin-bottom:10px">
+        <label>Game Title <input id="cgName" value="My Custom Defence" /></label>
+        <label>Layout Mode
+          <select id="cgMode" onchange="onModeChange()">
+            <option value="path">Classic Path Tower Defence</option>
+            <option value="pvz">PvZ Lane Defence</option>
+          </select>
+        </label>
+        <label>Battlefield Scenery
+          <select id="cgTheme" onchange="drawEditorMap()">
+            <option value="grass">Verdant Grasslands</option>
+            <option value="wasteland">Scorched Wasteland</option>
+            <option value="asphalt">Urban Highway</option>
+            <option value="lawn">Suburban Lawn (PvZ)</option>
+          </select>
+        </label>
+        <div class="row">
+          <label style="flex:1">Starting Scrap <input type="number" id="cgScrap" value="200" min="50" /></label>
+          <label style="flex:1">Base HP <input type="number" id="cgLives" value="20" min="1" /></label>
+        </div>
+      </div>
+
+      <div id="pvzSettingsRow" class="row" style="display:none;margin-bottom:10px">
+        <label>Lane Count (Rows)
+          <select id="cgLanes" onchange="drawEditorMap()">
+            <option value="3">3 Lanes</option>
+            <option value="5" selected>5 Lanes</option>
+            <option value="6">6 Lanes</option>
+          </select>
+        </label>
+        <span class="badge">Tip: Create a tower with the "Scrap Generator" ability for PvZ-style economy!</span>
+      </div>
+
+      <div id="pathToolsRow" class="row" style="margin-bottom:8px">
+        <span style="font-size:0.82rem;color:var(--muted)">Draw enemy path from left spawn to right fortress:</span>
+        <button class="btn btn-sm btn-bad" onclick="clearCustomPath()">Clear Path</button>
+      </div>
+      <canvas id="mapEditorCanvas" width="720" height="420"></canvas>
+    </div>
+
+    <!-- TAB 2: TOWERS & EVOLVING UPGRADES -->
+    <div id="tabTowers" class="creator-tab" style="display:none">
+      <div class="row" style="justify-content:space-between;margin-bottom:10px">
+        <span style="font-size:0.82rem;color:var(--muted)">Starts completely blank—design your own towers & Level 1–4 upgrades.</span>
+        <button class="btn btn-sm" onclick="importStarterTowers()">Import 2 Starter Towers</button>
+      </div>
+      <div class="grid-2">
+        <div class="card" style="background:#0f172a">
+          <h4 style="margin:0 0 8px">Tower Stats & Tier Ability Unlocks</h4>
+          <div class="grid-2">
+            <label>Tower Name <input id="tName" placeholder="e.g. Inferno Turret" /></label>
+            <label>Build Cost (Scrap) <input type="number" id="tCost" value="60" min="10" /></label>
+            <label>Base Damage <input type="number" id="tDmg" value="18" min="1" /></label>
+            <label>Cooldown Between Attacks (s) <input type="number" id="tCd" value="0.9" step="0.1" min="0.1" /></label>
+            <label>Range (px) <input type="number" id="tRange" value="130" min="30" /></label>
+            <label>Base Ability (Lv 1)
+              <select id="tAb1" class="ability-select"></select>
+            </label>
+          </div>
+          <hr style="border-color:#1e293b;margin:10px 0" />
+          <div style="font-size:0.8rem;font-weight:700;margin-bottom:6px;color:var(--accent)">Level 2–4 Upgrade Scaling & New Ability Unlocks</div>
+          <div class="grid-2">
+            <label>Lv 2 Upgrade Cost <input type="number" id="tUpg2Cost" value="75" /></label>
+            <label>Lv 2 Unlock Ability <select id="tAb2" class="ability-select"></select></label>
+            <label>Lv 3 Upgrade Cost <input type="number" id="tUpg3Cost" value="120" /></label>
+            <label>Lv 3 Unlock Ability <select id="tAb3" class="ability-select"></select></label>
+            <label>Lv 4 Upgrade Cost <input type="number" id="tUpg4Cost" value="180" /></label>
+            <label>Lv 4 Unlock Ability <select id="tAb4" class="ability-select"></select></label>
+            <label>Damage Multiplier / Level <input type="number" id="tDmgMult" value="1.35" step="0.05" min="1" /></label>
+            <label>Cooldown Multiplier / Level <input type="number" id="tCdMult" value="0.88" step="0.02" min="0.4" max="1" /></label>
+          </div>
+          <button class="btn btn-good" style="width:100%;justify-content:center;margin-top:10px" onclick="addOrUpdateCustomTower()">Save Tower to Game</button>
+        </div>
+
+        <div class="card" style="background:#0f172a">
+          <div class="row" style="justify-content:space-between;margin-bottom:6px">
+            <h4 style="margin:0">Evolving Sprite Studio</h4>
+            <div class="row">
+              <button class="btn btn-sm sprite-tier-btn active" onclick="selectSpriteTier(1, this)">Lv 1</button>
+              <button class="btn btn-sm sprite-tier-btn" onclick="selectSpriteTier(2, this)">Lv 2</button>
+              <button class="btn btn-sm sprite-tier-btn" onclick="selectSpriteTier(3, this)">Lv 3</button>
+              <button class="btn btn-sm sprite-tier-btn" onclick="selectSpriteTier(4, this)">Lv 4</button>
+            </div>
+          </div>
+          <div class="row" style="margin-bottom:6px">
+            <button class="btn btn-sm" id="revertTierBtn" style="display:none" onclick="resetCurrentTierToPrev()">Reset to Previous Tier</button>
+            <button class="btn btn-sm" onclick="spriteUndo()">Undo</button>
+            <button class="btn btn-sm" onclick="spriteRedo()">Redo</button>
+            <button class="btn btn-sm btn-bad" onclick="clearSpriteCanvas()">Clear</button>
+          </div>
+          <div class="row" style="margin-bottom:8px">
+            <canvas id="spriteCanvas" width="160" height="160" style="width:160px;height:160px;background:#020617"></canvas>
+            <div style="flex:1;min-width:140px">
+              <canvas id="svPicker" width="140" height="110" style="width:140px;height:110px;border-radius:6px"></canvas>
+              <input type="range" id="hueSlider" min="0" max="360" value="200" style="width:140px;margin-top:6px" oninput="updatePickerHue()" />
+              <div class="row" style="margin-top:4px">
+                <div id="colorPreview" style="width:24px;height:24px;border-radius:6px;border:1px solid #fff;background:#38bdf8"></div>
+                <span id="hexLabel" style="font-size:0.75rem;color:var(--muted)">#38bdf8</span>
+              </div>
+            </div>
+          </div>
+          <div class="row" style="margin-bottom:6px">
+            <select id="drawTool">
+              <option value="brush">Brush</option>
+              <option value="eraser">Eraser</option>
+              <option value="fill">Bucket Fill</option>
+              <option value="line">Line</option>
+              <option value="rect">Rectangle</option>
+              <option value="circle">Circle</option>
+            </select>
+            <label style="flex-direction:row;align-items:center;gap:4px">
+              <input type="checkbox" id="shapeFillCheck" checked /><span>Fill Shape</span>
+            </label>
+            <label style="flex-direction:row;align-items:center;gap:4px">
+              <input type="checkbox" id="mirrorCheck" /><span>Mirror</span>
+            </label>
+          </div>
+          <label>Brush Size: <span id="brushSizeVal">4</span>px
+            <input type="range" id="brushSize" min="1" max="18" value="4" oninput="document.getElementById('brushSizeVal').textContent=this.value" />
+          </label>
+        </div>
+      </div>
+      <div id="customTowerRoster" class="row" style="margin-top:10px"></div>
+    </div>
+
+    <!-- TAB 3: ENEMIES -->
+    <div id="tabEnemies" class="creator-tab" style="display:none">
+      <div class="row" style="justify-content:space-between;margin-bottom:10px">
+        <span style="font-size:0.82rem;color:var(--muted)">Starts completely blank—create custom zombies/enemies.</span>
+        <button class="btn btn-sm" onclick="importStarterEnemies()">Import 2 Starter Zombies</button>
+      </div>
+      <div class="grid-2">
+        <div class="card" style="background:#0f172a">
+          <div class="grid-2">
+            <label>Enemy Name <input id="eName" placeholder="e.g. Cyber Brute" /></label>
+            <label>Max HP <input type="number" id="eHp" value="90" min="5" /></label>
+            <label>Move Speed <input type="number" id="eSpeed" value="45" min="10" max="250" /></label>
+            <label>Scrap Reward <input type="number" id="eReward" value="18" min="1" /></label>
+            <label>Armor Reduction (%) <input type="number" id="eArmor" value="0" min="0" max="80" /></label>
+            <label>Primary Color <input type="color" id="eColor" value="#22c55e" /></label>
+          </div>
+          <button class="btn btn-good" style="width:100%;justify-content:center;margin-top:10px" onclick="addCustomEnemy()">Add Enemy to Game</button>
+        </div>
+        <div class="card" style="background:#0f172a">
+          <h4 style="margin:0 0 8px">Enemy Roster</h4>
+          <div id="customEnemyRoster"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- TAB 4: WAVES -->
+    <div id="tabWaves" class="creator-tab" style="display:none">
+      <div class="card" style="background:#0f172a">
+        <div class="row">
+          <label>Enemy Type <select id="wEnemySelect"></select></label>
+          <label>Count <input type="number" id="wCount" value="8" min="1" max="100" style="width:76px" /></label>
+          <label>Spawn Interval (s) <input type="number" id="wInterval" value="1.1" step="0.1" min="0.2" style="width:86px" /></label>
+          <button class="btn btn-good" style="margin-top:16px" onclick="addCustomWave()">+ Add Wave</button>
+        </div>
+        <div id="customWaveList" style="margin-top:12px"></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- MODALS -->
+<div id="modalBg" class="modal-bg" onclick="if(event.target===this)closeModal()">
+  <div class="modal" id="modalContent"></div>
+</div>
+  <script>
+if ('serviceWorker' in navigator) {
+  navigator.serviceWorker.register('./sw.js').catch(()=>{});
+}
+
+const SAVE_KEY = 'draw_your_defence_save_v1';
+let saveData = { unlockedLevel: 1, completedLevels: [], customGames: [] };
+function loadSave() {
+  try {
+    const raw = localStorage.getItem(SAVE_KEY);
+    if (raw) saveData = Object.assign(saveData, JSON.parse(raw));
+  } catch (e) {}
+}
+function writeSave() {
+  try { localStorage.setItem(SAVE_KEY, JSON.stringify(saveData)); } catch (e) {}
+}
+loadSave();
+
+let soundOn = true, audioCtx = null;
+function toggleSound() {
+  soundOn = !soundOn;
+  document.getElementById('soundToggle').textContent = 'Sound: ' + (soundOn ? 'ON' : 'OFF');
+}
+function playSfx(type) {
+  if (!soundOn) return;
+  try {
+    if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    if (audioCtx.state === 'suspended') audioCtx.resume();
+    const osc = audioCtx.createOscillator(), gain = audioCtx.createGain();
+    osc.connect(gain); gain.connect(audioCtx.destination);
+    const now = audioCtx.currentTime;
+    const freq = type==='boom'?130 : type==='zap'?880 : type==='upgrade'?660 : 420;
+    osc.type = type==='zap'?'sawtooth':type==='boom'?'triangle':'square';
+    osc.frequency.setValueAtTime(freq, now);
+    osc.frequency.exponentialRampToValueAtTime(80, now + 0.12);
+    gain.gain.setValueAtTime(0.08, now);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.12);
+    osc.start(now); osc.stop(now + 0.12);
+  } catch (e) {}
+}
+const ABILITIES = [
+  { id: 'none', name: 'Standard Ballistic' },
+  { id: 'fire', name: 'Flame Tick Damage' },
+  { id: 'slow', name: 'Cryo / Goo Slow' },
+  { id: 'aoe', name: 'Explosive AOE Blast' },
+  { id: 'chain', name: 'Tesla Chain Lightning' },
+  { id: 'acid', name: 'Corrosive Acid Pool' },
+  { id: 'pierce', name: 'Railgun Pierce' },
+  { id: 'stun', name: 'EMP Stun Pulse' },
+  { id: 'crit', name: 'Sniper Crit (3x)' },
+  { id: 'gen', name: 'Scrap Generator (+15/wave)' }
+];
+
+const MACHINES_30 = [
+  { id:1, name:'Auto-Turret', cost:50, dmg:14, cd:0.75, range:125, ability:'none', color:'#38bdf8' },
+  { id:2, name:'Scrap Miner', cost:65, dmg:0, cd:4.0, range:60, ability:'gen', color:'#facc15' },
+  { id:3, name:'Pyro Torch', cost:75, dmg:8, cd:0.45, range:95, ability:'fire', color:'#f97316' },
+  { id:4, name:'Goo Sprayer', cost:70, dmg:7, cd:0.85, range:115, ability:'slow', color:'#a3e635' },
+  { id:5, name:'Mortar Bot', cost:95, dmg:28, cd:1.6, range:155, ability:'aoe', color:'#ef4444' },
+  { id:6, name:'Tesla Coil', cost:110, dmg:18, cd:1.05, range:130, ability:'chain', color:'#60a5fa' },
+  { id:7, name:'Acid Vat', cost:85, dmg:10, cd:1.1, range:110, ability:'acid', color:'#4ade80' },
+  { id:8, name:'Gatling Rig', cost:120, dmg:9, cd:0.25, range:120, ability:'none', color:'#94a3b8' },
+  { id:9, name:'Rail Sniper', cost:130, dmg:65, cd:2.1, range:220, ability:'pierce', color:'#c084fc' },
+  { id:10, name:'EMP Beacon', cost:115, dmg:12, cd:1.5, range:120, ability:'stun', color:'#2dd4bf' },
+  { id:11, name:'Napalm Cannon', cost:140, dmg:24, cd:1.3, range:140, ability:'fire', color:'#ea580c' },
+  { id:12, name:'Cryo Canon', cost:135, dmg:20, cd:1.0, range:135, ability:'slow', color:'#67e8f9' },
+  { id:13, name:'Cluster Mech', cost:155, dmg:40, cd:1.7, range:160, ability:'aoe', color:'#dc2626' },
+  { id:14, name:'Arc Pylon', cost:165, dmg:28, cd:0.9, range:145, ability:'chain', color:'#3b82f6' },
+  { id:15, name:'Bio Melter', cost:150, dmg:22, cd:0.8, range:125, ability:'acid', color:'#16a34a' },
+  { id:16, name:'Headhunter Bot', cost:175, dmg:85, cd:1.9, range:240, ability:'crit', color:'#e879f9' },
+  { id:17, name:'Solar Forge', cost:140, dmg:0, cd:3.0, range:70, ability:'gen', color:'#fde047' },
+  { id:18, name:'Hellfire Drone', cost:190, dmg:32, cd:0.6, range:135, ability:'fire', color:'#fb923c' },
+  { id:19, name:'Frost Nova', cost:185, dmg:26, cd:0.85, range:150, ability:'slow', color:'#22d3ee' },
+  { id:20, name:'Howitzer MK2', cost:210, dmg:65, cd:1.8, range:185, ability:'aoe', color:'#b91c1c' },
+  { id:21, name:'Storm Spire', cost:225, dmg:42, cd:0.8, range:160, ability:'chain', color:'#2563eb' },
+  { id:22, name:'Venom Spire', cost:205, dmg:35, cd:0.75, range:140, ability:'acid', color:'#15803d' },
+  { id:23, name:'Gauss Cannon', cost:240, dmg:120, cd:1.7, range:250, ability:'pierce', color:'#a855f7' },
+  { id:24, name:'Shock Tower', cost:220, dmg:34, cd:1.2, range:145, ability:'stun', color:'#14b8a6' },
+  { id:25, name:'Vulcan Trio', cost:250, dmg:22, cd:0.18, range:145, ability:'none', color:'#cbd5e1' },
+  { id:26, name:'Plasma Sun', cost:275, dmg:55, cd:0.9, range:160, ability:'fire', color:'#f59e0b' },
+  { id:27, name:'Zero-K Core', cost:270, dmg:45, cd:0.75, range:165, ability:'slow', color:'#06b6d4' },
+  { id:28, name:'Nuke Silo', cost:310, dmg:130, cd:2.3, range:210, ability:'aoe', color:'#991b1b' },
+  { id:29, name:'Zeus Oblisk', cost:320, dmg:68, cd:0.7, range:180, ability:'chain', color:'#1d4ed8' },
+  { id:30, name:'Omega Core', cost:360, dmg:160, cd:1.1, range:240, ability:'crit', color:'#f43f5e' }
+];
+
+function getUnlockedMachineCount() { return Math.min(30, 4 + saveData.unlockedLevel); }
+function showScreen(id) {
+  document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+  document.getElementById(id).classList.add('active');
+}
+function openModal(html) {
+  document.getElementById('modalContent').innerHTML = html;
+  document.getElementById('modalBg').classList.add('open');
+}
+function closeModal() { document.getElementById('modalBg').classList.remove('open'); }
+
+function openStoryMenu() {
+  showScreen('storyScreen');
+  const unlocked = getUnlockedMachineCount();
+  document.getElementById('unlockCounter').textContent = `Unlocked: ${unlocked} / 30 Machines`;
+  const grid = document.getElementById('levelGrid');
+  grid.innerHTML = '';
+  for (let i = 1; i <= 25; i++) {
+    const btn = document.createElement('button');
+    const isDone = saveData.completedLevels.includes(i);
+    const isLocked = i > saveData.unlockedLevel;
+    btn.className = 'lvl-btn' + (isDone ? ' done' : '') + (isLocked ? ' locked' : '');
+    btn.textContent = i;
+    if (!isLocked) btn.onclick = () => launchStoryLevel(i);
+    grid.appendChild(btn);
+  }
+}
+function openRosterModal() {
+  const unlocked = getUnlockedMachineCount();
+  let html = `<h3>30 Machine Roster (${unlocked}/30 Unlocked)</h3><div style="display:grid;gap:6px">`;
+  MACHINES_30.forEach((m, idx) => {
+    const ok = idx < unlocked;
+    const ab = ABILITIES.find(a => a.id === m.ability)?.name || 'Standard';
+    html += `<div class="card" style="padding:8px;margin:0;opacity:${ok?1:0.45}">
+      <b>#${m.id} ${ok ? m.name : '??? (Unlock at Lv ' + (idx-3) + ')'}</b>
+      <div style="font-size:0.78rem;color:var(--muted)">Cost: ${m.cost} | Dmg: ${m.dmg} | Cooldown: ${m.cd}s | Ability: ${ab}</div>
+    </div>`;
+  });
+  html += `</div><button class="btn" style="margin-top:10px;width:100%;justify-content:center" onclick="closeModal()">Close</button>`;
+  openModal(html);
+}
+
+let currentColor = '#38bdf8', pickerHue = 200, pickerSat = 0.77, pickerVal = 0.97;
+let activeTier = 1;
+let tierSprites = { 1: null, 2: null, 3: null, 4: null };
+let tierCustomEdited = { 1: false, 2: false, 3: false, 4: false };
+let undoStack = [], redoStack = [], isDrawingSprite = false, spriteStart = null, spriteSnapshot = null;
+
+function initColorPicker() {
+  const sv = document.getElementById('svPicker'), ctx = sv.getContext('2d');
+  sv.renderSV = function() {
+    ctx.fillStyle = `hsl(${pickerHue}, 100%, 50%)`;
+    ctx.fillRect(0, 0, sv.width, sv.height);
+    const wg = ctx.createLinearGradient(0, 0, sv.width, 0);
+    wg.addColorStop(0, '#fff'); wg.addColorStop(1, 'rgba(255,255,255,0)');
+    ctx.fillStyle = wg; ctx.fillRect(0, 0, sv.width, sv.height);
+    const bg = ctx.createLinearGradient(0, 0, 0, sv.height);
+    bg.addColorStop(0, 'rgba(0,0,0,0)'); bg.addColorStop(1, '#000');
+    ctx.fillStyle = bg; ctx.fillRect(0, 0, sv.width, sv.height);
+  };
+  sv.renderSV();
+  function pickAt(e) {
+    const r = sv.getBoundingClientRect();
+    const cx = e.touches ? e.touches[0].clientX : e.clientX;
+    const cy = e.touches ? e.touches[0].clientY : e.clientY;
+    pickerSat = Math.max(0, Math.min(1, (cx - r.left) / r.width));
+    pickerVal = Math.max(0, Math.min(1, 1 - (cy - r.top) / r.height));
+    applyHSV();
+  }
+  sv.addEventListener('pointerdown', e => { e.preventDefault(); pickAt(e); });
+  sv.addEventListener('pointermove', e => { if (e.buttons === 1) { e.preventDefault(); pickAt(e); } });
+}
+
+function updatePickerHue() {
+  pickerHue = Number(document.getElementById('hueSlider').value);
+  const sv = document.getElementById('svPicker');
+  if (sv.renderSV) sv.renderSV();
+  applyHSV();
+}
+
+function applyHSV() {
+  const c = pickerVal * pickerSat, x = c * (1 - Math.abs(((pickerHue / 60) % 2) - 1)), m = pickerVal - c;
+  let r=0, g=0, b=0;
+  if (pickerHue < 60) { r=c; g=x; } else if (pickerHue < 120) { r=x; g=c; }
+  else if (pickerHue < 180) { g=c; b=x; } else if (pickerHue < 240) { g=x; b=c; }
+  else if (pickerHue < 300) { r=x; b=c; } else { r=c; b=x; }
+  const hex = n => Math.round((n + m) * 255).toString(16).padStart(2, '0');
+  currentColor = `#${hex(r)}${hex(g)}${hex(b)}`;
+  document.getElementById('colorPreview').style.background = currentColor;
+  document.getElementById('hexLabel').textContent = currentColor;
+}
+
+function getEffectiveTierDataURL(tier) {
+  for (let t = tier; t >= 1; t--) if (tierSprites[t]) return tierSprites[t];
+  return null;
+}
+
+function loadDataURLToSpriteCanvas(dataUrl) {
+  const c = document.getElementById('spriteCanvas'), ctx = c.getContext('2d');
+  ctx.clearRect(0, 0, c.width, c.height);
+  if (!dataUrl) return;
+  const img = new Image();
+  img.onload = () => { ctx.clearRect(0, 0, c.width, c.height); ctx.drawImage(img, 0, 0, c.width, c.height); };
+  img.src = dataUrl;
+}
+
+function syncCurrentCanvasToTiers() {
+  const url = document.getElementById('spriteCanvas').toDataURL('image/png');
+  tierSprites[activeTier] = url;
+  tierCustomEdited[activeTier] = true;
+  for (let t = activeTier + 1; t <= 4; t++) {
+    if (!tierCustomEdited[t]) tierSprites[t] = url;
+  }
+}
+
+function selectSpriteTier(tier, btnEl) {
+  activeTier = tier;
+  document.querySelectorAll('.sprite-tier-btn').forEach(b => b.classList.remove('active', 'btn-primary'));
+  if (btnEl) btnEl.classList.add('active', 'btn-primary');
+  document.getElementById('revertTierBtn').style.display = tier > 1 ? 'inline-flex' : 'none';
+  undoStack = []; redoStack = [];
+  loadDataURLToSpriteCanvas(getEffectiveTierDataURL(tier));
+}
+
+function resetCurrentTierToPrev() {
+  if (activeTier <= 1) return;
+  tierCustomEdited[activeTier] = false;
+  const prev = getEffectiveTierDataURL(activeTier - 1);
+  tierSprites[activeTier] = prev;
+  for (let t = activeTier + 1; t <= 4; t++) if (!tierCustomEdited[t]) tierSprites[t] = prev;
+  loadDataURLToSpriteCanvas(prev);
+}
+function clearSpriteCanvas() {
+  const c = document.getElementById('spriteCanvas');
+  undoStack.push(c.toDataURL());
+  c.getContext('2d').clearRect(0, 0, c.width, c.height);
+  syncCurrentCanvasToTiers();
+}
+function spriteUndo() {
+  if (!undoStack.length) return;
+  const c = document.getElementById('spriteCanvas');
+  redoStack.push(c.toDataURL());
+  const prev = undoStack.pop();
+  loadDataURLToSpriteCanvas(prev);
+  tierSprites[activeTier] = prev;
+}
+function spriteRedo() {
+  if (!redoStack.length) return;
+  const c = document.getElementById('spriteCanvas');
+  undoStack.push(c.toDataURL());
+  const next = redoStack.pop();
+  loadDataURLToSpriteCanvas(next);
+  tierSprites[activeTier] = next;
+}
+
+function initSpriteStudio() {
+  const c = document.getElementById('spriteCanvas'), ctx = c.getContext('2d');
+  function getPos(e) {
+    const r = c.getBoundingClientRect();
+    return { x: ((e.clientX - r.left) / r.width) * c.width, y: ((e.clientY - r.top) / r.height) * c.height };
+  }
+  function drawSeg(p1, p2) {
+    const tool = document.getElementById('drawTool').value;
+    const size = Number(document.getElementById('brushSize').value);
+    const mirror = document.getElementById('mirrorCheck').checked;
+    ctx.lineCap = 'round'; ctx.lineJoin = 'round'; ctx.lineWidth = size;
+    if (tool === 'eraser') {
+      ctx.globalCompositeOperation = 'destination-out';
+      ctx.strokeStyle = 'rgba(0,0,0,1)';
+    } else {
+      ctx.globalCompositeOperation = 'source-over';
+      ctx.strokeStyle = currentColor;
+    }
+    ctx.beginPath(); ctx.moveTo(p1.x, p1.y); ctx.lineTo(p2.x, p2.y); ctx.stroke();
+    if (mirror) {
+      ctx.beginPath(); ctx.moveTo(c.width - p1.x, p1.y); ctx.lineTo(c.width - p2.x, p2.y); ctx.stroke();
+    }
+    ctx.globalCompositeOperation = 'source-over';
+  }
+  function floodFill(sx, sy) {
+    const x0 = Math.floor(sx), y0 = Math.floor(sy);
+    if (x0 < 0 || y0 < 0 || x0 >= c.width || y0 >= c.height) return;
+    const img = ctx.getImageData(0, 0, c.width, c.height), d = img.data;
+    const i0 = (y0 * c.width + x0) * 4;
+    const tr = d[i0], tg = d[i0+1], tb = d[i0+2], ta = d[i0+3];
+    const fr = parseInt(currentColor.slice(1,3),16), fg = parseInt(currentColor.slice(3,5),16), fb = parseInt(currentColor.slice(5,7),16);
+    if (tr===fr && tg===fg && tb===fb && ta===255) return;
+    const stack = [[x0, y0]];
+    while (stack.length) {
+      const [x, y] = stack.pop();
+      if (x < 0 || y < 0 || x >= c.width || y >= c.height) continue;
+      const i = (y * c.width + x) * 4;
+      if (d[i]===tr && d[i+1]===tg && d[i+2]===tb && d[i+3]===ta) {
+        d[i]=fr; d[i+1]=fg; d[i+2]=fb; d[i+3]=255;
+        stack.push([x+1,y],[x-1,y],[x,y+1],[x,y-1]);
+      }
+    }
+    ctx.putImageData(img, 0, 0);
+  }
+  c.addEventListener('pointerdown', e => {
+    e.preventDefault(); c.setPointerCapture(e.pointerId);
+    undoStack.push(c.toDataURL()); redoStack = [];
+    const p = getPos(e), tool = document.getElementById('drawTool').value;
+    if (tool === 'fill') { floodFill(p.x, p.y); syncCurrentCanvasToTiers(); return; }
+    isDrawingSprite = true; spriteStart = p;
+    spriteSnapshot = ctx.getImageData(0, 0, c.width, c.height);
+    if (tool === 'brush' || tool === 'eraser') drawSeg(p, p);
+  });
+  c.addEventListener('pointermove', e => {
+    if (!isDrawingSprite) return; e.preventDefault();
+    const p = getPos(e), tool = document.getElementById('drawTool').value;
+    if (tool === 'brush' || tool === 'eraser') { drawSeg(spriteStart, p); spriteStart = p; }
+    else {
+      ctx.putImageData(spriteSnapshot, 0, 0);
+      const size = Number(document.getElementById('brushSize').value), fill = document.getElementById('shapeFillCheck').checked;
+      ctx.strokeStyle = currentColor; ctx.fillStyle = currentColor; ctx.lineWidth = size;
+      if (tool === 'line') { ctx.beginPath(); ctx.moveTo(spriteStart.x, spriteStart.y); ctx.lineTo(p.x, p.y); ctx.stroke(); }
+      else if (tool === 'rect') { const w = p.x - spriteStart.x, h = p.y - spriteStart.y; fill ? ctx.fillRect(spriteStart.x, spriteStart.y, w, h) : ctx.strokeRect(spriteStart.x, spriteStart.y, w, h); }
+      else if (tool === 'circle') { const rx = Math.abs(p.x - spriteStart.x), ry = Math.abs(p.y - spriteStart.y); ctx.beginPath(); ctx.ellipse(spriteStart.x, spriteStart.y, rx, ry, 0, 0, Math.PI*2); fill ? ctx.fill() : ctx.stroke(); }
+    }
+  });
+  c.addEventListener('pointerup', () => { if (!isDrawingSprite) return; isDrawingSprite = false; syncCurrentCanvasToTiers(); });
+}
+// --- CUSTOM GAME CREATOR & MAP EDITOR ---
+let editingGame = null;
+function createEmptyGameObj() {
+  return {
+    id: 'cg_' + Date.now(), name: 'My Custom Defence', mode: 'path',
+    theme: 'grass', scrap: 200, lives: 20, lanes: 5,
+    path: [{x:0,y:210},{x:240,y:210},{x:240,y:100},{x:480,y:100},{x:480,y:310},{x:720,y:310}],
+    towers: [], enemies: [], waves: []
+  };
+}
+function openCustomCreator(existing) {
+  editingGame = existing ? JSON.parse(JSON.stringify(existing)) : createEmptyGameObj();
+  document.getElementById('cgName').value = editingGame.name;
+  document.getElementById('cgMode').value = editingGame.mode;
+  document.getElementById('cgTheme').value = editingGame.theme;
+  document.getElementById('cgScrap').value = editingGame.scrap;
+  document.getElementById('cgLives').value = editingGame.lives;
+  document.getElementById('cgLanes').value = editingGame.lanes || 5;
+  onModeChange();
+  renderAbilityDropdowns();
+  renderCreatorRosters();
+  resetSpriteEditorState();
+  showScreen('customScreen');
+  drawEditorMap();
+}
+function newBlankCustomGame() { openCustomCreator(null); }
+function switchCreatorTab(id, btn) {
+  document.querySelectorAll('.creator-tab').forEach(t => t.style.display = 'none');
+  document.getElementById(id).style.display = 'block';
+  document.querySelectorAll('.tabs .tab').forEach(t => t.classList.remove('active'));
+  btn.classList.add('active');
+}
+function onModeChange() {
+  const mode = document.getElementById('cgMode').value;
+  editingGame.mode = mode;
+  document.getElementById('pvzSettingsRow').style.display = mode === 'pvz' ? 'flex' : 'none';
+  document.getElementById('pathToolsRow').style.display = mode === 'path' ? 'flex' : 'none';
+  drawEditorMap();
+}
+function clearCustomPath() { editingGame.path = []; drawEditorMap(); }
+
+function renderAbilityDropdowns() {
+  const sandbox = document.getElementById('sandboxToggle').checked;
+  const unlockedCount = getUnlockedMachineCount();
+  const unlockedAbs = new Set(['none']);
+  MACHINES_30.slice(0, sandbox ? 30 : unlockedCount).forEach(m => unlockedAbs.add(m.ability));
+  document.querySelectorAll('.ability-select').forEach(sel => {
+    const prev = sel.value;
+    sel.innerHTML = '';
+    ABILITIES.forEach(a => {
+      const ok = unlockedAbs.has(a.id);
+      const opt = document.createElement('option');
+      opt.value = a.id;
+      opt.textContent = ok ? a.name : `${a.name} (Locked)`;
+      opt.disabled = !ok;
+      sel.appendChild(opt);
+    });
+    if (prev) sel.value = prev;
+  });
+}
+
+function resetSpriteEditorState() {
+  tierSprites = {1:null,2:null,3:null,4:null};
+  tierCustomEdited = {1:false,2:false,3:false,4:false};
+  selectSpriteTier(1, document.querySelector('.sprite-tier-btn'));
+  clearSpriteCanvas();
+}
+
+function addOrUpdateCustomTower() {
+  const name = document.getElementById('tName').value.trim() || ('Tower ' + (editingGame.towers.length + 1));
+  const t = {
+    id: 'ct_' + Date.now(), name,
+    cost: Number(document.getElementById('tCost').value) || 60,
+    dmg: Number(document.getElementById('tDmg').value) || 15,
+    cd: Number(document.getElementById('tCd').value) || 0.9,
+    range: Number(document.getElementById('tRange').value) || 130,
+    abilities: {
+      1: document.getElementById('tAb1').value,
+      2: document.getElementById('tAb2').value,
+      3: document.getElementById('tAb3').value,
+      4: document.getElementById('tAb4').value
+    },
+    upgCosts: {
+      2: Number(document.getElementById('tUpg2Cost').value) || 75,
+      3: Number(document.getElementById('tUpg3Cost').value) || 120,
+      4: Number(document.getElementById('tUpg4Cost').value) || 180
+    },
+    dmgMult: Number(document.getElementById('tDmgMult').value) || 1.35,
+    cdMult: Number(document.getElementById('tCdMult').value) || 0.88,
+    sprites: {
+      1: getEffectiveTierDataURL(1),
+      2: getEffectiveTierDataURL(2),
+      3: getEffectiveTierDataURL(3),
+      4: getEffectiveTierDataURL(4)
+    },
+    color: currentColor
+  };
+  editingGame.towers.push(t);
+  document.getElementById('tName').value = '';
+  resetSpriteEditorState();
+  renderCreatorRosters();
+}
+
+function importStarterTowers() {
+  editingGame.towers.push(
+    { id:'ct_s1', name:'Bolt Turret', cost:50, dmg:16, cd:0.75, range:130, abilities:{1:'none',2:'none',3:'aoe',4:'chain'}, upgCosts:{2:60,3:100,4:150}, dmgMult:1.35, cdMult:0.9, sprites:{}, color:'#38bdf8' },
+    { id:'ct_s2', name:'Pyro Jet', cost:80, dmg:10, cd:0.5, range:105, abilities:{1:'fire',2:'fire',3:'slow',4:'aoe'}, upgCosts:{2:85,3:130,4:190}, dmgMult:1.3, cdMult:0.9, sprites:{}, color:'#f97316' }
+  );
+  renderCreatorRosters();
+}
+
+function addCustomEnemy() {
+  const name = document.getElementById('eName').value.trim() || ('Zombie ' + (editingGame.enemies.length + 1));
+  editingGame.enemies.push({
+    id: 'ce_' + Date.now(), name,
+    hp: Number(document.getElementById('eHp').value) || 90,
+    speed: Number(document.getElementById('eSpeed').value) || 45,
+    reward: Number(document.getElementById('eReward').value) || 18,
+    armor: Number(document.getElementById('eArmor').value) || 0,
+    color: document.getElementById('eColor').value
+  });
+  document.getElementById('eName').value = '';
+  renderCreatorRosters();
+}
+
+function importStarterEnemies() {
+  editingGame.enemies.push(
+    { id:'ce_s1', name:'Walker', hp:75, speed:48, reward:15, armor:0, color:'#22c55e' },
+    { id:'ce_s2', name:'Armored Brute', hp:220, speed:28, reward:35, armor:25, color:'#a855f7' }
+  );
+  renderCreatorRosters();
+}
+
+function addCustomWave() {
+  if (!editingGame.enemies.length) return alert('Add at least 1 enemy first!');
+  editingGame.waves.push({
+    enemyId: document.getElementById('wEnemySelect').value,
+    count: Number(document.getElementById('wCount').value) || 8,
+    interval: Number(document.getElementById('wInterval').value) || 1.1
+  });
+  renderCreatorRosters();
+}
+
+function renderCreatorRosters() {
+  const tr = document.getElementById('customTowerRoster');
+  tr.innerHTML = editingGame.towers.map((t, i) => `<div class="badge">${t.name} ($${t.cost}) <b style="cursor:pointer;color:#f87171" onclick="editingGame.towers.splice(${i},1);renderCreatorRosters()">×</b></div>`).join('');
+  const er = document.getElementById('customEnemyRoster');
+  er.innerHTML = editingGame.enemies.map((e, i) => `<div class="row" style="justify-content:space-between;margin-bottom:4px"><span>${e.name} (HP:${e.hp})</span><button class="btn btn-sm btn-bad" onclick="editingGame.enemies.splice(${i},1);renderCreatorRosters()">Del</button></div>`).join('');
+  const ws = document.getElementById('wEnemySelect');
+  ws.innerHTML = editingGame.enemies.map(e => `<option value="${e.id}">${e.name}</option>`).join('');
+  const wl = document.getElementById('customWaveList');
+  wl.innerHTML = editingGame.waves.map((w, i) => {
+    const en = editingGame.enemies.find(e => e.id === w.enemyId)?.name || 'Enemy';
+    return `<div class="row" style="justify-content:space-between;margin-bottom:4px"><span>Wave ${i+1}: ${w.count}x ${en} (${w.interval}s)</span><button class="btn btn-sm btn-bad" onclick="editingGame.waves.splice(${i},1);renderCreatorRosters()">Del</button></div>`;
+  }).join('');
+}
+
+function saveCurrentCustomGame(asCopy) {
+  editingGame.name = document.getElementById('cgName').value.trim() || 'Custom Defence';
+  editingGame.theme = document.getElementById('cgTheme').value;
+  editingGame.scrap = Number(document.getElementById('cgScrap').value) || 200;
+  editingGame.lives = Number(document.getElementById('cgLives').value) || 20;
+  editingGame.lanes = Number(document.getElementById('cgLanes').value) || 5;
+  if (asCopy) editingGame.id = 'cg_' + Date.now();
+  const idx = saveData.customGames.findIndex(g => g.id === editingGame.id);
+  if (idx >= 0) saveData.customGames[idx] = JSON.parse(JSON.stringify(editingGame));
+  else saveData.customGames.push(JSON.parse(JSON.stringify(editingGame)));
+  writeSave();
+  alert('Saved "' + editingGame.name + '"!');
+}
+function initMapEditor() {
+  const c = document.getElementById('mapEditorCanvas');
+  let drawing = false;
+  function getPt(e) {
+    const r = c.getBoundingClientRect();
+    return { x: Math.round(((e.clientX - r.left) / r.width) * c.width), y: Math.round(((e.clientY - r.top) / r.height) * c.height) };
+  }
+  c.addEventListener('pointerdown', e => {
+    if (!editingGame || editingGame.mode !== 'path') return;
+    e.preventDefault(); c.setPointerCapture(e.pointerId);
+    drawing = true; editingGame.path = [getPt(e)]; drawEditorMap();
+  });
+  c.addEventListener('pointermove', e => {
+    if (!drawing || !editingGame || editingGame.mode !== 'path') return;
+    e.preventDefault();
+    const p = getPt(e), last = editingGame.path[editingGame.path.length - 1];
+    if (Math.hypot(p.x - last.x, p.y - last.y) > 18) { editingGame.path.push(p); drawEditorMap(); }
+  });
+  c.addEventListener('pointerup', () => { drawing = false; });
+}
+
+function drawScenery(ctx, w, h, theme, mode, path, lanes) {
+  const palettes = {
+    grass: { bg:'#166534', tile:'#15803d', road:'#92400e', curb:'#451a03', prop:'#14532d' },
+    wasteland: { bg:'#451a03', tile:'#78350f', road:'#57534e', curb:'#1c1917', prop:'#292524' },
+    asphalt: { bg:'#1e293b', tile:'#334155', road:'#0f172a', curb:'#f59e0b', prop:'#475569' },
+    lawn: { bg:'#15803d', tile:'#22c55e', road:'#16a34a', curb:'#14532d', prop:'#166534' }
+  };
+  const pal = palettes[theme] || palettes.grass;
+  ctx.fillStyle = pal.bg; ctx.fillRect(0, 0, w, h);
+  for (let gx = 0; gx < w; gx += 60) {
+    for (let gy = 0; gy < h; gy += 60) {
+      if (((gx + gy) / 60) % 2 === 0) { ctx.fillStyle = pal.tile; ctx.fillRect(gx, gy, 60, 60); }
+    }
+  }
+  ctx.fillStyle = pal.prop;
+  [[70,55,16],[630,65,18],[140,365,15],[590,355,19],[360,45,14]].forEach(([px,py,pr]) => {
+    ctx.beginPath(); ctx.arc(px, py, pr, 0, Math.PI*2); ctx.fill();
+  });
+
+  if (mode === 'pvz') {
+    const rows = lanes || 5, rh = h / rows;
+    for (let r = 0; r < rows; r++) {
+      ctx.strokeStyle = 'rgba(255,255,255,0.22)'; ctx.lineWidth = 2;
+      ctx.strokeRect(0, r * rh, w, rh);
+      ctx.fillStyle = '#ef4444'; ctx.fillRect(w - 14, r * rh + 6, 10, rh - 12);
+    }
+  } else if (path && path.length > 1) {
+    ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+    ctx.strokeStyle = pal.curb; ctx.lineWidth = 42;
+    ctx.beginPath(); ctx.moveTo(path[0].x, path[0].y);
+    path.forEach(p => ctx.lineTo(p.x, p.y)); ctx.stroke();
+    ctx.strokeStyle = pal.road; ctx.lineWidth = 32;
+    ctx.beginPath(); ctx.moveTo(path[0].x, path[0].y);
+    path.forEach(p => ctx.lineTo(p.x, p.y)); ctx.stroke();
+    const s = path[0], e = path[path.length - 1];
+    ctx.fillStyle = '#dc2626'; ctx.beginPath(); ctx.arc(s.x, s.y, 16, 0, Math.PI*2); ctx.fill();
+    ctx.fillStyle = '#0284c7'; ctx.fillRect(e.x - 16, e.y - 16, 32, 32);
+  }
+}
+
+function drawEditorMap() {
+  if (!editingGame) return;
+  const c = document.getElementById('mapEditorCanvas');
+  drawScenery(c.getContext('2d'), c.width, c.height, document.getElementById('cgTheme').value, editingGame.mode, editingGame.path, Number(document.getElementById('cgLanes').value));
+}
+
+function openPlayCustomMenu() {
+  showScreen('playCustomScreen');
+  const list = document.getElementById('customGamesList');
+  if (!saveData.customGames.length) {
+    list.innerHTML = `<p style="color:var(--muted)">No custom games saved yet. Create one in Custom Game Creator or Import a Share Code!</p>`;
+    return;
+  }
+  list.innerHTML = saveData.customGames.map((g, i) => `
+    <div class="card" style="background:#0f172a">
+      <div class="row" style="justify-content:space-between">
+        <div><b>${g.name}</b> <span class="badge">${g.mode==='pvz'?'PvZ Lanes':'Classic Path'}</span></div>
+        <div class="row">
+          <button class="btn btn-good btn-sm" onclick="launchCustomGame(${i})">Play</button>
+          <button class="btn btn-sm" onclick="openCustomCreator(saveData.customGames[${i}])">Edit</button>
+          <button class="btn btn-primary btn-sm" onclick="shareCustomGame(${i})">Share Code</button>
+          <button class="btn btn-bad btn-sm" onclick="saveData.customGames.splice(${i},1);writeSave();openPlayCustomMenu()">Del</button>
+        </div>
+      </div>
+    </div>`).join('');
+}
+
+function shareCustomGame(idx) {
+  const code = btoa(unescape(encodeURIComponent(JSON.stringify(saveData.customGames[idx]))));
+  openModal(`<h3>Share Game Code</h3><p style="font-size:0.82rem;color:var(--muted)">Copy this code to send your custom game to another device:</p>
+    <textarea rows="5" style="width:100%" readonly onclick="this.select()">${code}</textarea>
+    <button class="btn btn-primary" style="margin-top:8px;width:100%;justify-content:center" onclick="navigator.clipboard?.writeText(this.previousElementSibling.value);alert('Copied!')">Copy Code</button>`);
+}
+
+function openImportCodeModal() {
+  openModal(`<h3>Import Share Code</h3><textarea id="importCodeBox" rows="5" style="width:100%" placeholder="Paste share code here..."></textarea>
+    <button class="btn btn-good" style="margin-top:8px;width:100%;justify-content:center" onclick="importShareCode()">Import Game</button>`);
+}
+
+function importShareCode() {
+  try {
+    const raw = document.getElementById('importCodeBox').value.trim();
+    const obj = JSON.parse(decodeURIComponent(escape(atob(raw))));
+    obj.id = 'cg_' + Date.now();
+    saveData.customGames.push(obj);
+    writeSave(); closeModal(); openPlayCustomMenu();
+  } catch (e) { alert('Invalid share code!'); }
+}
+
+function openBackupModal() {
+  const code = btoa(unescape(encodeURIComponent(JSON.stringify(saveData))));
+  openModal(`<h3>Save & Full Backup</h3>
+    <p style="font-size:0.82rem;color:var(--muted)">Progress saves automatically on this browser. Copy this backup string to transfer everything:</p>
+    <textarea id="backupArea" rows="4" style="width:100%">${code}</textarea>
+    <div class="row" style="margin-top:8px">
+      <button class="btn btn-primary" onclick="navigator.clipboard?.writeText(document.getElementById('backupArea').value);alert('Backup copied!')">Copy Backup</button>
+      <button class="btn btn-good" onclick="restoreFullBackup()">Restore From Box</button>
+    </div>`);
+}
+function restoreFullBackup() {
+  try {
+    saveData = JSON.parse(decodeURIComponent(escape(atob(document.getElementById('backupArea').value.trim()))));
+    writeSave(); closeModal(); alert('Save restored!');
+  } catch (e) { alert('Invalid backup code!'); }
+}
+let battle = null, animId = null, lastTime = 0, gameSpeed = 1, selectedBuildTower = null, selectedPlacedTower = null;
+const spriteImageCache = {};
+
+function getCachedImg(url) {
+  if (!url) return null;
+  if (!spriteImageCache[url]) {
+    const img = new Image(); img.src = url; spriteImageCache[url] = img;
+  }
+  return spriteImageCache[url];
+}
+
+function toggleSpeed() {
+  gameSpeed = gameSpeed === 1 ? 2 : 1;
+  document.getElementById('speedBtn').textContent = gameSpeed + 'x';
+}
+
+function launchStoryLevel(lvl) {
+  const unlocked = getUnlockedMachineCount();
+  const towers = MACHINES_30.slice(0, unlocked).map(m => ({
+    id: 'm_' + m.id, name: m.name, cost: m.cost, dmg: m.dmg, cd: m.cd, range: m.range,
+    abilities: {1:m.ability, 2:m.ability, 3:m.ability, 4:m.ability},
+    upgCosts: {2: Math.round(m.cost*1.1), 3: Math.round(m.cost*1.6), 4: Math.round(m.cost*2.2)},
+    dmgMult: 1.35, cdMult: 0.88, sprites: {}, color: m.color
+  }));
+  const waves = [];
+  const totalWaves = 3 + Math.min(5, Math.floor(lvl / 4));
+  for (let w = 0; w < totalWaves; w++) {
+    waves.push({
+      enemy: { name:'Zombie', hp: Math.round((45 + lvl * 18) * (1 + w * 0.2)), speed: 42 + Math.min(35, lvl), reward: 14 + Math.floor(lvl/3), armor: Math.min(50, Math.floor(lvl * 1.5)), color:'#22c55e' },
+      count: 6 + w * 3 + Math.floor(lvl / 2), interval: Math.max(0.45, 1.15 - lvl * 0.02)
+    });
+  }
+  startBattle({
+    isStory: true, storyLevel: lvl, title: `Story Level ${lvl}`, mode: 'path',
+    theme: lvl % 2 === 0 ? 'wasteland' : 'grass', scrap: 140 + lvl * 10, lives: 20,
+    path: [{x:0,y:120},{x:220,y:120},{x:220,y:310},{x:490,y:310},{x:490,y:150},{x:720,y:150}],
+    towers, waves
+  });
+}
+
+function launchCustomGame(idx) {
+  const g = saveData.customGames[idx];
+  if (!g.towers.length || !g.waves.length) return alert('Add at least 1 tower and 1 wave in Edit mode first!');
+  const waves = g.waves.map(w => {
+    const en = g.enemies.find(e => e.id === w.enemyId) || g.enemies[0];
+    return { enemy: en, count: w.count, interval: w.interval };
+  });
+  startBattle({
+    isStory: false, title: g.name, mode: g.mode, theme: g.theme, scrap: g.scrap,
+    lives: g.lives, lanes: g.lanes || 5, path: g.path, towers: g.towers, waves
+  });
+}
+
+function startBattle(cfg) {
+  battle = Object.assign({}, cfg, {
+    waveIdx: 0, waveActive: false, spawnLeft: 0, spawnTimer: 0,
+    placed: [], zombies: [], shots: [], over: false
+  });
+  selectedBuildTower = battle.towers[0];
+  selectedPlacedTower = null;
+  document.getElementById('selectedTowerPanel').style.display = 'none';
+  renderTowerBar(); updateHud();
+  showScreen('battleScreen');
+  if (animId) cancelAnimationFrame(animId);
+  lastTime = performance.now();
+  animId = requestAnimationFrame(battleLoop);
+}
+
+function renderTowerBar() {
+  const bar = document.getElementById('towerBar');
+  bar.innerHTML = battle.towers.map((t, i) => `
+    <div class="tower-card ${selectedBuildTower===t?'selected':''}" onclick="selectedBuildTower=battle.towers[${i}];selectedPlacedTower=null;document.getElementById('selectedTowerPanel').style.display='none';renderTowerBar()">
+      <div style="width:24px;height:24px;border-radius:6px;margin:0 auto 4px;background:${t.color}"></div>
+      <div style="font-size:0.75rem;font-weight:700">${t.name}</div>
+      <div style="font-size:0.72rem;color:#facc15">$${t.cost}</div>
+    </div>`).join('');
+}
+
+function updateHud() {
+  document.getElementById('hudTitle').textContent = battle.title;
+  document.getElementById('hudScrap').textContent = 'Scrap: ' + Math.floor(battle.scrap);
+  document.getElementById('hudLives').textContent = 'Base HP: ' + battle.lives;
+  document.getElementById('hudWave').textContent = `Wave: ${Math.min(battle.waves.length, battle.waveIdx + 1)}/${battle.waves.length}`;
+}
+
+function startNextWave() {
+  if (!battle || battle.waveActive || battle.waveIdx >= battle.waves.length) return;
+  const w = battle.waves[battle.waveIdx];
+  battle.waveActive = true;
+  battle.spawnLeft = w.count;
+  battle.spawnTimer = 0;
+  playSfx('place');
+}
+
+function initBattleCanvas() {
+  const c = document.getElementById('gameCanvas');
+  c.addEventListener('pointerdown', e => {
+    if (!battle || battle.over) return;
+    e.preventDefault();
+    const r = c.getBoundingClientRect();
+    const x = ((e.clientX - r.left) / r.width) * c.width;
+    const y = ((e.clientY - r.top) / r.height) * c.height;
+    const hit = battle.placed.find(p => Math.hypot(p.x - x, p.y - y) < 22);
+    if (hit) { selectPlaced(hit); return; }
+    if (!selectedBuildTower || battle.scrap < selectedBuildTower.cost) return;
+    let px = x, py = y;
+    if (battle.mode === 'pvz') {
+      const rh = c.height / battle.lanes, cw = c.width / 9;
+      px = Math.floor(x / cw) * cw + cw / 2;
+      py = Math.floor(y / rh) * rh + rh / 2;
+      if (battle.placed.some(p => Math.hypot(p.x - px, p.y - py) < 15)) return;
+    }
+    battle.scrap -= selectedBuildTower.cost;
+    const placed = { def: selectedBuildTower, x: px, y: py, level: 1, timer: 0 };
+    battle.placed.push(placed);
+    playSfx('place'); updateHud(); selectPlaced(placed);
+  });
+}
+
+function selectPlaced(p) {
+  selectedPlacedTower = p;
+  const panel = document.getElementById('selectedTowerPanel');
+  const lvl = p.level;
+  const dmg = Math.round(p.def.dmg * Math.pow(p.def.dmgMult, lvl - 1));
+  const cd = (p.def.cd * Math.pow(p.def.cdMult, lvl - 1)).toFixed(2);
+  const ab = ABILITIES.find(a => a.id === p.def.abilities[lvl])?.name || 'Standard';
+  const nextCost = lvl < 4 ? p.def.upgCosts[lvl + 1] : null;
+  panel.style.display = 'block';
+  panel.innerHTML = `<div class="row" style="justify-content:space-between">
+    <div><b>${p.def.name} (Lv ${lvl}/4)</b> — Dmg: ${dmg} | Cooldown: ${cd}s | ${ab}</div>
+    <div class="row">
+      ${nextCost ? `<button class="btn btn-good btn-sm" onclick="upgradePlacedTower()">Upgrade ($${nextCost})</button>` : '<span class="badge">MAX LEVEL</span>'}
+      <button class="btn btn-bad btn-sm" onclick="sellPlacedTower()">Sell</button>
+    </div></div>`;
+}
+
+function upgradePlacedTower() {
+  const p = selectedPlacedTower;
+  if (!p || p.level >= 4) return;
+  const cost = p.def.upgCosts[p.level + 1];
+  if (battle.scrap < cost) return;
+  battle.scrap -= cost; p.level++;
+  playSfx('upgrade'); updateHud(); selectPlaced(p);
+}
+
+function sellPlacedTower() {
+  if (!selectedPlacedTower) return;
+  battle.scrap += Math.round(selectedPlacedTower.def.cost * 0.6);
+  battle.placed = battle.placed.filter(t => t !== selectedPlacedTower);
+  selectedPlacedTower = null;
+  document.getElementById('selectedTowerPanel').style.display = 'none';
+  updateHud();
+}
+function battleLoop(now) {
+  const dt = Math.min(0.05, (now - lastTime) / 1000) * gameSpeed;
+  lastTime = now;
+  if (battle && !battle.over) { updateBattle(dt); renderBattle(); }
+  animId = requestAnimationFrame(battleLoop);
+}
+
+function updateBattle(dt) {
+  const c = document.getElementById('gameCanvas');
+  if (battle.waveActive) {
+    battle.spawnTimer -= dt;
+    if (battle.spawnLeft > 0 && battle.spawnTimer <= 0) {
+      const w = battle.waves[battle.waveIdx];
+      battle.spawnLeft--; battle.spawnTimer = w.interval;
+      const lane = Math.floor(Math.random() * (battle.lanes || 5));
+      const rh = c.height / (battle.lanes || 5);
+      battle.zombies.push({
+        def: w.enemy, hp: w.enemy.hp, maxHp: w.enemy.hp,
+        x: battle.mode === 'pvz' ? c.width : battle.path[0].x,
+        y: battle.mode === 'pvz' ? (lane * rh + rh / 2) : battle.path[0].y,
+        pathIdx: 1, burn: 0, slow: 0, stun: 0
+      });
+    }
+    if (battle.spawnLeft === 0 && battle.zombies.length === 0) {
+      battle.waveActive = false; battle.waveIdx++;
+      battle.placed.forEach(p => { if (p.def.abilities[p.level] === 'gen') battle.scrap += 15 * p.level; });
+      updateHud();
+      if (battle.waveIdx >= battle.waves.length) {
+        battle.over = true;
+        if (battle.isStory) {
+          if (!saveData.completedLevels.includes(battle.storyLevel)) saveData.completedLevels.push(battle.storyLevel);
+          if (battle.storyLevel >= saveData.unlockedLevel && saveData.unlockedLevel < 25) saveData.unlockedLevel++;
+          writeSave();
+        }
+        openModal(`<h3>Victory!</h3><p>You defended the base!</p><button class="btn btn-good" onclick="closeModal();showScreen('menuScreen')">Continue</button>`);
+      }
+    }
+  }
+
+  for (let i = battle.zombies.length - 1; i >= 0; i--) {
+    const z = battle.zombies[i];
+    if (z.burn > 0) { z.hp -= 12 * dt; z.burn -= dt; }
+    if (z.slow > 0) z.slow -= dt;
+    if (z.stun > 0) { z.stun -= dt; continue; }
+    const spd = z.def.speed * (z.slow > 0 ? 0.5 : 1);
+    if (battle.mode === 'pvz') {
+      z.x -= spd * dt;
+      if (z.x <= 0) { battle.lives--; battle.zombies.splice(i, 1); updateHud(); }
+    } else {
+      const target = battle.path[z.pathIdx];
+      if (!target) { battle.lives--; battle.zombies.splice(i, 1); updateHud(); continue; }
+      const dx = target.x - z.x, dy = target.y - z.y, dist = Math.hypot(dx, dy);
+      if (dist < 4) z.pathIdx++;
+      else { z.x += (dx / dist) * spd * dt; z.y += (dy / dist) * spd * dt; }
+    }
+    if (z.hp <= 0) {
+      battle.scrap += z.def.reward; playSfx('kill');
+      battle.zombies.splice(i, 1); updateHud();
+    }
+  }
+
+  if (battle.lives <= 0 && !battle.over) {
+    battle.over = true;
+    openModal(`<h3>Defeat!</h3><p>The zombies breached your defences.</p><button class="btn btn-primary" onclick="closeModal();showScreen('menuScreen')">Back to Menu</button>`);
+  }
+
+  battle.placed.forEach(p => {
+    const ab = p.def.abilities[p.level];
+    if (ab === 'gen') return;
+    p.timer -= dt;
+    if (p.timer > 0) return;
+    const range = battle.mode === 'pvz' ? 720 : p.def.range;
+    const target = battle.zombies.find(z => battle.mode === 'pvz' ? (Math.abs(z.y - p.y) < 25 && z.x > p.x) : (Math.hypot(z.x - p.x, z.y - p.y) <= range));
+    if (!target) return;
+    p.timer = p.def.cd * Math.pow(p.def.cdMult, p.level - 1);
+    const dmg = p.def.dmg * Math.pow(p.def.dmgMult, p.level - 1) * (1 - (target.def.armor || 0) / 100);
+    target.hp -= ab === 'crit' ? dmg * 2.5 : dmg;
+    if (ab === 'fire') target.burn = 3;
+    if (ab === 'slow') target.slow = 2.5;
+    if (ab === 'stun') target.stun = 0.7;
+    if (ab === 'aoe') { playSfx('boom'); battle.zombies.forEach(z2 => { if (Math.hypot(z2.x - target.x, z2.y - target.y) < 65) z2.hp -= dmg * 0.6; }); }
+    else if (ab === 'chain') { playSfx('zap'); battle.zombies.filter(z2 => z2 !== target && Math.hypot(z2.x - target.x, z2.y - target.y) < 95).slice(0, 2).forEach(z2 => z2.hp -= dmg * 0.7); }
+    else playSfx('shoot');
+    battle.shots.push({ x1: p.x, y1: p.y, x2: target.x, y2: target.y, color: p.def.color, t: 0.12 });
+  });
+
+  battle.shots = battle.shots.filter(s => (s.t -= dt) > 0);
+}
+
+function renderBattle() {
+  const c = document.getElementById('gameCanvas'), ctx = c.getContext('2d');
+  drawScenery(ctx, c.width, c.height, battle.theme, battle.mode, battle.path, battle.lanes);
+  battle.placed.forEach(p => {
+    const sprUrl = p.def.sprites && p.def.sprites[p.level];
+    const img = getCachedImg(sprUrl);
+    if (img && img.complete && img.naturalWidth > 0) {
+      ctx.drawImage(img, p.x - 18, p.y - 18, 36, 36);
+    } else {
+      ctx.fillStyle = p.def.color; ctx.beginPath(); ctx.arc(p.x, p.y, 14 + p.level, 0, Math.PI*2); ctx.fill();
+      ctx.strokeStyle = '#fff'; ctx.lineWidth = 2; ctx.stroke();
+    }
+    ctx.fillStyle = '#fff'; ctx.font = 'bold 10px sans-serif'; ctx.fillText('Lv' + p.level, p.x - 9, p.y + 24);
+  });
+  battle.zombies.forEach(z => {
+    ctx.fillStyle = z.def.color; ctx.beginPath(); ctx.arc(z.x, z.y, 13, 0, Math.PI*2); ctx.fill();
+    ctx.fillStyle = '#ef4444'; ctx.fillRect(z.x - 14, z.y - 20, 28 * Math.max(0, z.hp / z.maxHp), 4);
+  });
+  battle.shots.forEach(s => {
+    ctx.strokeStyle = s.color; ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.moveTo(s.x1, s.y1); ctx.lineTo(s.x2, s.y2); ctx.stroke();
+  });
+}
+
+initColorPicker();
+initSpriteStudio();
+initMapEditor();
+initBattleCanvas();
+</script>
+</body>
+</html>
